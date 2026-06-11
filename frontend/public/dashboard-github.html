@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>보안뉴스 동향 분석 대시보드</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+                'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+            background-color: #ffffff;
+            color: #24292f;
+            line-height: 1.6;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .app-header {
+            background-color: #ffffff;
+            border-bottom: 1px solid #d0d7de;
+            padding: 32px 20px;
+            text-align: center;
+        }
+
+        .app-header h1 {
+            font-size: 32px;
+            margin-bottom: 8px;
+            color: #0969da;
+            font-weight: 600;
+        }
+
+        .app-header p {
+            font-size: 16px;
+            color: #57606a;
+        }
+
+        .app-main {
+            flex: 1;
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 32px 20px;
+        }
+
+        .filter-panel {
+            background-color: #f6f8fa;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            padding: 24px;
+            margin-bottom: 32px;
+        }
+
+        .filter-panel h3 {
+            margin-bottom: 20px;
+            font-size: 16px;
+            font-weight: 600;
+            color: #24292f;
+        }
+
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .filter-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .filter-item label {
+            margin-bottom: 6px;
+            font-weight: 500;
+            font-size: 13px;
+            color: #24292f;
+        }
+
+        .filter-input {
+            padding: 8px 12px;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            font-size: 14px;
+            background-color: #ffffff;
+            color: #24292f;
+            transition: all 0.2s ease;
+        }
+
+        .filter-input:focus {
+            outline: none;
+            border-color: #0969da;
+            box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.1);
+        }
+
+        .type-checkboxes {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background-color: #ffffff;
+            font-size: 13px;
+        }
+
+        .checkbox-label:hover {
+            border-color: #0969da;
+            background-color: #f6f8fa;
+        }
+
+        .checkbox-label input {
+            margin-right: 6px;
+            cursor: pointer;
+            accent-color: #0969da;
+        }
+
+        .reset-btn {
+            padding: 8px 16px;
+            background-color: #f6f8fa;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 13px;
+            color: #24292f;
+            transition: all 0.2s ease;
+        }
+
+        .reset-btn:hover {
+            background-color: #f3f6f8;
+            border-color: #24292f;
+        }
+
+        .report-buttons {
+            display: inline-flex;
+            gap: 8px;
+            margin-left: 8px;
+        }
+
+        .report-btn {
+            padding: 8px 16px;
+            background-color: #1f6feb;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .report-btn:hover {
+            background-color: #388bfd;
+        }
+
+        .report-btn:disabled {
+            background-color: #6e7681;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .report-btn.docx {
+            background-color: #6f42c1;
+        }
+
+        .report-btn.docx:hover {
+            background-color: #7952b3;
+        }
+
+        .report-btn.excel {
+            background-color: #28a745;
+        }
+
+        .report-btn.excel:hover {
+            background-color: #239e46;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background-color: #ffffff;
+            padding: 20px;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+
+        .stat-card:hover {
+            border-color: #0969da;
+            box-shadow: 0 3px 12px rgba(9, 105, 218, 0.1);
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 600;
+            color: #0969da;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #57606a;
+        }
+
+        .chart-container {
+            background-color: #ffffff;
+            padding: 20px;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            margin-bottom: 32px;
+        }
+
+        .chart-container h3 {
+            margin-bottom: 16px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #24292f;
+        }
+
+        .news-list {
+            background-color: #ffffff;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .news-list-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #d0d7de;
+            font-size: 15px;
+            font-weight: 600;
+            color: #24292f;
+            background-color: #f6f8fa;
+        }
+
+        .news-item {
+            padding: 16px 20px;
+            border-bottom: 1px solid #d0d7de;
+            transition: all 0.2s ease;
+        }
+
+        .news-item:hover {
+            background-color: #f6f8fa;
+        }
+
+        .news-item:last-child {
+            border-bottom: none;
+        }
+
+        .news-tags {
+            margin-bottom: 8px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            color: white;
+        }
+
+        .tag.breach { background-color: #da3633; }
+        .tag.hacking { background-color: #cf222e; }
+        .tag.malware { background-color: #d1242f; }
+        .tag.ddos { background-color: #0969da; }
+        .tag.other { background-color: #6e7681; }
+
+        .tag.high { background-color: #da3633; }
+        .tag.medium { background-color: #fb8500; }
+        .tag.low { background-color: #28a745; }
+
+        .news-title {
+            font-size: 15px;
+            font-weight: 600;
+            margin: 8px 0;
+            color: #0969da;
+        }
+
+        .news-title:hover {
+            text-decoration: underline;
+        }
+
+        .news-summary {
+            font-size: 13px;
+            color: #57606a;
+            line-height: 1.5;
+            margin: 8px 0;
+        }
+
+        .news-meta {
+            font-size: 12px;
+            color: #6e7681;
+            margin-top: 10px;
+        }
+
+        .select-btn {
+            padding: 6px 12px;
+            background-color: #ffd93d;
+            color: #24292f;
+            border: 1px solid #ffc107;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .select-btn:hover {
+            background-color: #ffca00;
+            border-color: #ff9800;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            padding: 16px;
+            border-top: 1px solid #d0d7de;
+        }
+
+        button {
+            padding: 6px 16px;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+            background-color: #f6f8fa;
+            color: #24292f;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        button:hover:not(:disabled) {
+            background-color: #f3f6f8;
+            border-color: #0969da;
+            color: #0969da;
+        }
+
+        button:disabled {
+            background-color: #f6f8fa;
+            color: #6e7681;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .app-footer {
+            background-color: #ffffff;
+            border-top: 1px solid #d0d7de;
+            padding: 20px;
+            text-align: center;
+            color: #57606a;
+            font-size: 12px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px 20px;
+            color: #57606a;
+        }
+
+        @media (max-width: 768px) {
+            .app-header {
+                padding: 24px 16px;
+            }
+
+            .app-header h1 {
+                font-size: 24px;
+            }
+
+            .app-main {
+                padding: 16px;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+
+            .filter-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="app-header">
+            <h1>🔒 보안뉴스 동향 분석 대시보드</h1>
+            <p>보안 사고 통계 및 최신 뉴스</p>
+        </header>
+
+        <main class="app-main">
+            <!-- 필터 패널 -->
+            <div class="filter-panel" id="filterPanel">
+                <h3>🔍 필터 및 검색</h3>
+                <div class="filter-grid">
+                    <div class="filter-item">
+                        <label>시작 날짜</label>
+                        <input type="date" id="startDate" class="filter-input">
+                    </div>
+                    <div class="filter-item">
+                        <label>종료 날짜</label>
+                        <input type="date" id="endDate" class="filter-input">
+                    </div>
+                    <div class="filter-item">
+                        <label>심각도</label>
+                        <select id="severity" class="filter-input">
+                            <option value="">전체</option>
+                            <option value="high">높음</option>
+                            <option value="medium">중간</option>
+                            <option value="low">낮음</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>키워드 검색</label>
+                        <input type="text" id="keyword" class="filter-input" placeholder="제목 또는 요약 검색...">
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; margin-bottom: 12px; font-weight: 600; font-size: 13px;">
+                        사고 유형 (다중 선택)
+                    </label>
+                    <div class="type-checkboxes">
+                        <label class="checkbox-label">
+                            <input type="checkbox" value="hacking" class="type-checkbox"> 해킹
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" value="malware" class="type-checkbox"> 악성코드
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" value="breach" class="type-checkbox"> 개인정보유출
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" value="ddos" class="type-checkbox"> DDoS
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="checkbox" value="other" class="type-checkbox"> 기타
+                        </label>
+                    </div>
+                </div>
+
+                <button id="resetBtn" class="reset-btn">필터 초기화</button>
+                <div class="report-buttons">
+                    <button id="reportHtmlBtn" class="report-btn">📄 HTML</button>
+                    <button id="reportExcelBtn" class="report-btn excel">📈 Excel</button>
+                    <a href="mango-board.html" style="text-decoration: none;">
+                        <button class="report-btn" style="background-color: #6f42c1;">📋 망고보드</button>
+                    </a>
+                </div>
+            </div>
+
+            <!-- 대시보드 콘텐츠 -->
+            <div id="app">
+                <div class="loading">로딩 중...</div>
+            </div>
+        </main>
+
+        <footer class="app-footer">
+            © 2026 보안뉴스 동향 분석 대시보드
+        </footer>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3000/api';
+        let currentChart = null;
+
+        let filters = {
+            startDate: '',
+            endDate: '',
+            types: [],
+            severity: '',
+            keyword: ''
+        };
+
+        function setupFilterListeners() {
+            document.getElementById('startDate').addEventListener('change', (e) => {
+                filters.startDate = e.target.value;
+                loadDashboard();
+            });
+
+            document.getElementById('endDate').addEventListener('change', (e) => {
+                filters.endDate = e.target.value;
+                loadDashboard();
+            });
+
+            document.getElementById('severity').addEventListener('change', (e) => {
+                filters.severity = e.target.value;
+                loadDashboard();
+            });
+
+            let searchTimeout;
+            document.getElementById('keyword').addEventListener('input', (e) => {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    filters.keyword = e.target.value;
+                    loadDashboard();
+                }, 500);
+            });
+
+            document.querySelectorAll('.type-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', (e) => {
+                    if (e.target.checked) {
+                        filters.types.push(e.target.value);
+                    } else {
+                        filters.types = filters.types.filter(t => t !== e.target.value);
+                    }
+                    loadDashboard();
+                });
+            });
+
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                filters = {
+                    startDate: '',
+                    endDate: '',
+                    types: [],
+                    severity: '',
+                    keyword: ''
+                };
+
+                document.getElementById('startDate').value = '';
+                document.getElementById('endDate').value = '';
+                document.getElementById('severity').value = '';
+                document.getElementById('keyword').value = '';
+                document.querySelectorAll('.type-checkbox').forEach(cb => cb.checked = false);
+
+                loadDashboard();
+            });
+
+            document.getElementById('reportHtmlBtn').addEventListener('click', () => generateReport('html'));
+            document.getElementById('reportExcelBtn').addEventListener('click', () => generateReport('xlsx'));
+        }
+
+        async function loadDashboard() {
+            try {
+                const app = document.getElementById('app');
+
+                const params = new URLSearchParams();
+                if (filters.startDate) params.append('startDate', filters.startDate);
+                if (filters.endDate) params.append('endDate', filters.endDate);
+                if (filters.types.length > 0) {
+                    filters.types.forEach(type => params.append('type', type));
+                }
+                if (filters.severity) params.append('severity', filters.severity);
+                if (filters.keyword) params.append('keyword', filters.keyword);
+
+                const statsResponse = await axios.get(`${API_BASE_URL}/stats?${params.toString()}`);
+                const stats = statsResponse.data.data;
+
+                const typeResponse = await axios.get(`${API_BASE_URL}/stats/type-distribution?${params.toString()}`);
+                const typeData = typeResponse.data.data;
+
+                const articlesParams = new URLSearchParams(params);
+                articlesParams.append('page', '1');
+                articlesParams.append('limit', '10');
+
+                const articlesResponse = await axios.get(`${API_BASE_URL}/articles?${articlesParams.toString()}`);
+                const articles = articlesResponse.data.data;
+                const pagination = articlesResponse.data.pagination;
+
+                let html = '';
+
+                html += '<div class="stats-grid">';
+                html += `
+                    <div class="stat-card">
+                        <div>
+                            <div class="stat-label">총 사건 건수</div>
+                            <div class="stat-value">${stats.summary.totalCount}</div>
+                        </div>
+                        <div style="font-size: 32px;">📊</div>
+                    </div>
+                    <div class="stat-card">
+                        <div>
+                            <div class="stat-label">최다 사고 유형</div>
+                            <div class="stat-value">${stats.summary.topType}</div>
+                            <div style="font-size: 12px; color: #57606a;">(${stats.summary.topTypeCount}건)</div>
+                        </div>
+                        <div style="font-size: 32px;">🔴</div>
+                    </div>
+                    <div class="stat-card">
+                        <div>
+                            <div class="stat-label">심각도 높음</div>
+                            <div class="stat-value">${stats.severityDistribution.high || 0}</div>
+                            <div style="font-size: 12px; color: #57606a;">건</div>
+                        </div>
+                        <div style="font-size: 32px;">⚠️</div>
+                    </div>
+                `;
+                html += '</div>';
+
+                html += '<div class="chart-container">';
+                html += '<h3>📈 사고 유형별 현황</h3>';
+                html += '<canvas id="incidentChart" height="80"></canvas>';
+                html += '</div>';
+
+                html += '<div class="news-list">';
+                html += '<div class="news-list-header">📰 보안뉴스 목록</div>';
+
+                const typeLabels = {
+                    hacking: '해킹',
+                    malware: '악성코드',
+                    breach: '개인정보유출',
+                    ddos: 'DDoS',
+                    other: '기타'
+                };
+
+                const severityLabels = {
+                    high: '높음',
+                    medium: '중간',
+                    low: '낮음'
+                };
+
+                articles.forEach(article => {
+                    html += `
+                        <div class="news-item">
+                            <div class="news-tags">
+                                <span class="tag ${article.incident_type}">${typeLabels[article.incident_type]}</span>
+                                <span class="tag ${article.severity}">심각도: ${severityLabels[article.severity]}</span>
+                            </div>
+                            <div class="news-title">${article.title}</div>
+                            <div class="news-summary">${article.summary}</div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px;">
+                                <div class="news-meta">📅 ${new Date(article.published_date).toLocaleDateString('ko-KR')}</div>
+                                <button class="select-btn" onclick="selectArticle('${article.id}', '${article.title}')">⭐ 선정하기</button>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += '<div class="pagination">';
+                html += `<button ${pagination.currentPage === 1 ? 'disabled' : ''}>← 이전</button>`;
+                html += `<span style="padding: 8px 16px; font-weight: 600;">${pagination.currentPage} / ${pagination.totalPages}</span>`;
+                html += `<button ${pagination.currentPage === pagination.totalPages ? 'disabled' : ''}>다음 →</button>`;
+                html += '</div>';
+
+                html += '</div>';
+
+                app.innerHTML = html;
+
+                drawChart(typeData);
+
+            } catch (error) {
+                console.error('Dashboard fetch error:', error);
+                document.getElementById('app').innerHTML = `
+                    <div class="loading">
+                        <div style="color: #da3633; font-size: 18px; margin-bottom: 20px;">
+                            ⚠️ API 연결 실패
+                        </div>
+                        <p>백엔드 API 서버가 실행 중인지 확인하세요.</p>
+                        <p>연결 주소: http://localhost:3000</p>
+                    </div>
+                `;
+            }
+        }
+
+        function drawChart(typeDistribution) {
+            if (currentChart) {
+                currentChart.destroy();
+            }
+
+            const ctx = document.getElementById('incidentChart').getContext('2d');
+
+            const typeLabels = {
+                hacking: '해킹',
+                malware: '악성코드',
+                breach: '개인정보유출',
+                ddos: 'DDoS',
+                other: '기타'
+            };
+
+            const typeColors = {
+                hacking: '#cf222e',
+                malware: '#d1242f',
+                breach: '#fb8500',
+                ddos: '#0969da',
+                other: '#6e7681'
+            };
+
+            currentChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: typeDistribution.map(item => typeLabels[item.type]),
+                    datasets: [{
+                        label: '사건 건수',
+                        data: typeDistribution.map(item => item.count),
+                        backgroundColor: typeDistribution.map(item => typeColors[item.type]),
+                        borderColor: typeDistribution.map(item => typeColors[item.type]),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1 }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function generateReport(format) {
+            try {
+                const isExcel = format === 'xlsx';
+                const btnId = isExcel ? 'reportExcelBtn' : 'reportHtmlBtn';
+                const reportBtn = document.getElementById(btnId);
+                const originalText = reportBtn.textContent;
+
+                reportBtn.disabled = true;
+                reportBtn.textContent = isExcel ? '📈 생성 중...' : '📄 생성 중...';
+
+                const reportData = {
+                    startDate: filters.startDate,
+                    endDate: filters.endDate,
+                    types: filters.types,
+                    severity: filters.severity,
+                    keyword: filters.keyword,
+                    format: format
+                };
+
+                const response = await axios.post(`${API_BASE_URL}/reports/generate`, reportData, { responseType: 'blob' });
+
+                const url = window.URL.createObjectURL(new Blob([response.data]));
+                const link = document.createElement('a');
+                link.href = url;
+
+                const extension = isExcel ? 'xlsx' : 'html';
+                const filename = `security-report-${new Date().toISOString().split('T')[0]}.${extension}`;
+                link.setAttribute('download', filename);
+
+                document.body.appendChild(link);
+                link.click();
+                link.parentNode.removeChild(link);
+                window.URL.revokeObjectURL(url);
+
+                reportBtn.disabled = false;
+                reportBtn.textContent = originalText;
+
+                const formatName = isExcel ? 'Excel 파일' : 'HTML';
+                alert(`✅ ${formatName}이 다운로드되었습니다!`);
+            } catch (error) {
+                console.error('Report generation error:', error);
+                alert('❌ 보고서 생성에 실패했습니다.');
+
+                const isExcel = format === 'xlsx';
+                const btnId = isExcel ? 'reportExcelBtn' : 'reportHtmlBtn';
+                const reportBtn = document.getElementById(btnId);
+                reportBtn.disabled = false;
+                reportBtn.textContent = isExcel ? '📈 Excel' : '📄 HTML';
+            }
+        }
+
+        async function selectArticle(articleId, title) {
+            try {
+                const response = await axios.post(`${API_BASE_URL}/selected/select`, {
+                    articleId: articleId
+                });
+
+                if (response.data.success) {
+                    alert(`✅ "${title}"이(가) 선정되었습니다!\n망고보드 페이지에서 요약을 생성할 수 있습니다.`);
+                } else {
+                    alert('❌ 선정에 실패했습니다.');
+                }
+            } catch (error) {
+                if (error.response?.data?.error) {
+                    alert(`⚠️ ${error.response.data.error}`);
+                } else {
+                    alert('❌ 선정 중 오류가 발생했습니다.');
+                }
+                console.error('Select error:', error);
+            }
+        }
+
+        setupFilterListeners();
+        loadDashboard();
+    </script>
+</body>
+</html>

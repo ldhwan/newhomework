@@ -1,0 +1,41 @@
+# 환경 변수 (API 키, 민감한 정보)
+.env
+.env.local
+.env.*.local
+
+# 노드 모듈
+node_modules/
+npm-debug.log
+yarn-error.log
+package-lock.json
+yarn.lock
+
+# 데이터베이스
+*.sqlite
+*.sqlite3
+data.sqlite
+data.sqlite-wal
+data.sqlite-shm
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# 빌드 결과
+dist/
+build/
+frontend/build/
+
+# 기타
+.env.example
+temp/
+logs/
+*.log
+
+# OS
+Thumbs.db
+.DS_Store

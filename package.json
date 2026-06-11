@@ -1,0 +1,29 @@
+{
+  "name": "todoapp",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "init-db": "node backend/database/init-db.js",
+    "dev": "node backend/server.js",
+    "scrape": "node backend/scheduler/collectionJob.js",
+    "test": "jest",
+    "test:scraper": "jest tests/newsScraper.test.js",
+    "test:classifier": "jest tests/classifier.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.104.1",
+    "axios": "^1.17.0",
+    "better-sqlite3": "^12.10.0",
+    "cheerio": "^1.2.0",
+    "docx": "^9.7.1",
+    "dotenv": "^17.4.2",
+    "exceljs": "^4.4.0",
+    "express": "^5.2.1",
+    "uuid": "^14.0.0"
+  }
+}
